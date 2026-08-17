@@ -133,6 +133,21 @@ http://你的服务器IP:3456/mcp
 
 ---
 
+## 接入 claude.ai（网页版）
+
+claude.ai 只能连接 **HTTPS** 的远程 MCP 地址，本地 `http://localhost` 或裸 IP 是连不上的。所以要先把 server.py 部署到一个有公网 HTTPS 域名的地方（见下面「部署」一节的 Zeabur/Railway 方案，几分钟能弄好，免费额度够用）。
+
+拿到形如 `https://你的应用名.zeabur.app/mcp` 的地址后：
+
+1. 打开 claude.ai → 右上角头像 → **Settings → Connectors**
+2. 点 **Add custom connector**
+3. Name 随便填（比如 `NetEase Music`），URL 填 `https://你的应用名.zeabur.app/mcp?token=你设置的MCP_AUTH_TOKEN`（如果没设置 `MCP_AUTH_TOKEN` 就不用带 `?token=`）
+4. 保存后应该会显示 9 个工具，就能在对话里直接让 Claude 帮你搜歌、建歌单了
+
+⚠️ **务必设置 `MCP_AUTH_TOKEN`**：这个 URL 一旦公开部署，任何拿到链接的人都能直接操作你的网易云账号（建歌单、删歌、点赞……）。部署时在环境变量里加一个随机字符串作为 `MCP_AUTH_TOKEN`（比如用 `openssl rand -hex 16` 生成），然后把它拼进 claude.ai 填的 URL 里，别把带 token 的链接分享给别人。
+
+---
+
 ## 环境要求
 
 - Python 3.8+
@@ -159,16 +174,17 @@ Zeabur部署：
 
 3. Start Command 填：`python3 server.py`
 
-4. 环境变量里加两个：
+4. 环境变量里加：
 
    - `MCP_PORT` = `8080`（Zeabur默认暴露这个）
    - `NETEASE_COOKIE` = `MUSIC_U=你的值; __csrf=你的值`
+   - `MCP_AUTH_TOKEN` = 自己生成的一串随机字符串（强烈建议加，见下面「接入 claude.ai」一节的安全提示）
 
 5. 端口设置里暴露 `8080`，协议选 HTTP
 
 6. 部署完之后MCP端点就是：`https://你的应用名.zeabur.app/mcp`
 
-Railway或其他也类似
+Railway或其他也类似，仓库根目录也提供了一个 `Dockerfile`，支持 Dockerfile 构建的平台（Railway / Render / Fly.io 等）可以直接用它部署，不用手动填 Root Directory / Start Command。
 
 ```
 

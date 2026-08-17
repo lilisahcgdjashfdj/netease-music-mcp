@@ -4,6 +4,7 @@ from http.server import HTTPServer
 
 NETEASE_COOKIE = os.environ.get("NETEASE_COOKIE", "")
 PORT = int(os.environ.get("MCP_PORT", "3456"))
+AUTH_TOKEN = os.environ.get("MCP_AUTH_TOKEN", "")
 SESSION_ID = str(uuid.uuid4())
 
 def netease_request(url, data=None):
@@ -207,7 +208,8 @@ def handle_jsonrpc(body):
     method = body.get('method', '')
     req_id = body.get('id')
     if method == 'initialize':
-        return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {}}, "serverInfo": {"name": "netease-music-mcp", "version": "2.0.0"}}}
+        client_version = body.get('params', {}).get('protocolVersion', '2024-11-05')
+        return {"jsonrpc": "2.0", "id": req_id, "result": {"protocolVersion": client_version, "capabilities": {"tools": {}}, "serverInfo": {"name": "netease-music-mcp", "version": "2.0.0"}}}
     elif method == 'tools/list':
         return {"jsonrpc": "2.0", "id": req_id, "result": {"tools": TOOLS}}
     elif method == 'tools/call':
@@ -242,6 +244,23 @@ def handle_jsonrpc(body):
         return {"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": "Unknown method: " + method}}
 
 class MCPHandler(http.server.BaseHTTPRequestHandler):
+    def _authorized(self):
+        if not AUTH_TOKEN:
+            return True
+        query = urllib.parse.urlparse(self.path).query
+        token = urllib.parse.parse_qs(query).get('token', [''])[0]
+        if token == AUTH_TOKEN:
+            return True
+        auth_header = self.headers.get('Authorization', '')
+        if auth_header.startswith('Bearer ') and auth_header[7:] == AUTH_TOKEN:
+            return True
+        return False
+    def _reject(self):
+        self.send_response(401)
+        self._cors()
+        self.send_header('Content-Type', 'application/json')
+        self.end_headers()
+        self.wfile.write(json.dumps({"error": "unauthorized"}).encode())
     def do_OPTIONS(self):
         self.send_response(200)
         self._cors()
@@ -250,11 +269,17 @@ class MCPHandler(http.server.BaseHTTPRequestHandler):
         if self.path == '/health':
             self._json_response({"status": "ok", "tools": len(TOOLS)})
         elif self.path.startswith('/sse'):
+            if not self._authorized():
+                self._reject()
+                return
             self._handle_sse()
         else:
             self.send_error(404)
     def do_POST(self):
         if self.path.startswith('/mcp') or self.path.startswith('/message'):
+            if not self._authorized():
+                self._reject()
+                return
             self._handle_mcp()
         else:
             self.send_error(404)
@@ -320,5 +345,6 @@ class ThreadedHTTPServer(HTTPServer):
 if __name__ == '__main__':
     print("NetEase Music MCP v2 on port " + str(PORT))
     print("Tools: " + str(len(TOOLS)))
+    print("Auth: " + ("token required" if AUTH_TOKEN else "OPEN (no MCP_AUTH_TOKEN set - anyone with the URL can control this account)"))
     server = ThreadedHTTPServer(('0.0.0.0', PORT), MCPHandler)
     server.serve_forever()
