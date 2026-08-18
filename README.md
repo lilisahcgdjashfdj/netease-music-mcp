@@ -135,13 +135,13 @@ http://你的服务器IP:3456/mcp
 
 ## 接入 claude.ai（网页版）
 
-claude.ai 只能连接 **HTTPS** 的远程 MCP 地址，本地 `http://localhost` 或裸 IP 是连不上的。所以要先把 server.py 部署到一个有公网 HTTPS 域名的地方（见下面「部署」一节的 Zeabur/Railway 方案，几分钟能弄好，免费额度够用）。
+claude.ai 只能连接 **HTTPS** 的远程 MCP 地址，本地 `http://localhost` 或裸 IP 是连不上的。所以要先把 server.py 部署到一个有公网 HTTPS 域名的地方（见下面「部署」一节的 Railway 方案，几分钟能弄好，免费额度够用）。
 
-拿到形如 `https://你的应用名.zeabur.app/mcp` 的地址后：
+拿到形如 `https://你的应用名.up.railway.app/mcp` 的地址后：
 
 1. 打开 claude.ai → 右上角头像 → **Settings → Connectors**
 2. 点 **Add custom connector**
-3. Name 随便填（比如 `NetEase Music`），URL 填 `https://你的应用名.zeabur.app/mcp?token=你设置的MCP_AUTH_TOKEN`（如果没设置 `MCP_AUTH_TOKEN` 就不用带 `?token=`）
+3. Name 随便填（比如 `NetEase Music`），URL 填 `https://你的应用名.up.railway.app/mcp?token=你设置的MCP_AUTH_TOKEN`（如果没设置 `MCP_AUTH_TOKEN` 就不用带 `?token=`）
 4. 保存后应该会显示 9 个工具，就能在对话里直接让 Claude 帮你搜歌、建歌单了
 
 ⚠️ **务必设置 `MCP_AUTH_TOKEN`**：这个 URL 一旦公开部署，任何拿到链接的人都能直接操作你的网易云账号（建歌单、删歌、点赞……）。部署时在环境变量里加一个随机字符串作为 `MCP_AUTH_TOKEN`（比如用 `openssl rand -hex 16` 生成），然后把它拼进 claude.ai 填的 URL 里，别把带 token 的链接分享给别人。
@@ -162,29 +162,28 @@ claude.ai 只能连接 **HTTPS** 的远程 MCP 地址，本地 `http://localhost
 - `MUSIC_U` 一般能撑几个月
 - 如果想要原版的网页播放器（歌词同步、进度条），请参考[原仓库](https://github.com/Cheiineeey/netease-music-mcp)的 `frontend/` 目录
 - 兼容：橘瓣 / Cherry Studio / 所有支持 Streamable HTTP 的 MCP 客户端
-- 部署环境：推荐一台自己的云服务器（阿里云 / 腾讯云轻量均可），当然，也可以使用 Zeabur、Railway 等 PaaS 平台部署，建议参考这个思路微调：
+- 部署环境：推荐一台自己的云服务器（阿里云 / 腾讯云轻量均可），当然，也可以使用 Railway、Render、Fly.io 等 PaaS 平台部署，建议参考这个思路微调：
 
+  > ⚠️ Zeabur 目前已经把 Create Project 改成了"先买/绑一台服务器"（Buy New Server / Bind External Server），不再提供免费的 Project/Region 直接部署入口，所以这里不再推荐 Zeabur 作为新手首选。如果你已经有自己的服务器，仍可以用它的 Bind External Server 功能。
 
 ```
-Zeabur部署：
+Railway部署（仓库根目录已提供 Dockerfile，会被自动识别）：
 
-1. Fork本仓库，在Zeabur里选择从GitHub部署
+1. Fork本仓库，在 Railway 里 New Project → Deploy from GitHub repo，选你 fork 的仓库
 
-2. Root Directory 设为 `server/mcp-server`
+2. 不用改任何构建设置，Railway 会自动用根目录的 Dockerfile 构建
 
-3. Start Command 填：`python3 server.py`
+3. 环境变量（Variables）里加：
 
-4. 环境变量里加：
-
-   - `MCP_PORT` = `8080`（Zeabur默认暴露这个）
+   - `MCP_PORT` = `8080`
    - `NETEASE_COOKIE` = `MUSIC_U=你的值; __csrf=你的值`
    - `MCP_AUTH_TOKEN` = 自己生成的一串随机字符串（强烈建议加，见下面「接入 claude.ai」一节的安全提示）
 
-5. 端口设置里暴露 `8080`，协议选 HTTP
+4. Settings → Networking 里点 Generate Domain
 
-6. 部署完之后MCP端点就是：`https://你的应用名.zeabur.app/mcp`
+5. 部署完之后MCP端点就是：`https://你的应用名.up.railway.app/mcp`
 
-Railway或其他也类似，仓库根目录也提供了一个 `Dockerfile`，支持 Dockerfile 构建的平台（Railway / Render / Fly.io 等）可以直接用它部署，不用手动填 Root Directory / Start Command。
+Render、Fly.io 等其他支持 Dockerfile 构建的平台也类似。
 
 ```
 
